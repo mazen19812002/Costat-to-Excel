@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>COstat to Excel Converter</title>
+    
+    <!-- SheetJS for Excel Export and Reading -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <style>
+        /* Global & Reset */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: #e6f2ff;
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            color: #1a1a1a;
+        }
+
+        /* Layout */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 40px 20px;
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* Typography */
+        h1 {
+            font-weight: 300;
+            font-size: 3.2rem;
+            color: #003366;
+            margin-bottom: 10px;
+            letter-spacing: 1px;
+            text-align: center;
+        }
+
+        p {
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-bottom: 30px;
+            text-align: center;
+            color: #333;
+        }
+
+        /* Input Area (Textarea & Drag-Drop) */
+        .input-container {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .file-drop-zone {
+            width: 100%;
+            background: #ffffff;
+            border: 3px dashed #66b3ff;
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+        }
+
+        .file-drop-zone:hover, .file-drop-zone.dragover {
+            border-color: #00b09b;
+            background: #f0f9ff;
+            transform: scale(1.01);
+        }
+
+        .file-drop-zone input[type="file"] {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            opacity: 0;
+            cursor: pointer;
+            z-index: 2;
+        }
+
+        .file-drop-label {
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: #0066cc;
+            pointer-events: none;
+        }
+
+        textarea {
+            width: 100%;
+            height: 250px;
+            padding: 15px;
+            border-radius: 12px;
+            border: 2px solid #b3d9ff;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 1.1rem;
+            resize: vertical;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.05);
+            transition: border-color 0.3s ease;
+            white-space: pre;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #00b09b;
+        }
+
+        /* Buttons & Animations */
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        @keyframes gradientMove {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        @keyframes pulseIcon {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 15px 35px;
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+            background-size: 200% 200%;
+            animation: gradientMove 4s ease infinite;
+            min-width: 220px;
+        }
+
+        .btn:hover {
+            transform: scale(1.05) translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-preview {
+            background-image: linear-gradient(45deg, #1fa2ff, #12d8fa, #1fa2ff);
+        }
+
+        .btn-execute {
+            background-image: linear-gradient(45deg, #00b09b, #96c93d, #00b09b);
+        }
+
+        .btn-cancel {
+            background-image: linear-gradient(45deg, #ff416c, #ff4b2b, #ff416c);
+        }
+
+        .btn .icon {
+            display: inline-block;
+            animation: pulseIcon 2s infinite;
+        }
+
+        /* Message Box */
+        .message-box {
+            display: none;
+            margin-bottom: 20px;
+            padding: 15px 25px;
+            border-radius: 10px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            width: 100%;
+            text-align: center;
+            animation: fadeIn 0.5s ease;
+        }
+        .message-box.success { background: #e8f5e9; color: #1b5e20; border: 2px solid #4caf50; }
+        .message-box.error { background: #ffebee; color: #b71c1c; border: 2px solid #e53935; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Preview Table Container */
+        .preview-container {
+            width: 100%;
+            max-height: 500px;
+            overflow: auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            display: none;
+            margin-top: 20px;
+            border: 1px solid #cce6ff;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 1.1rem;
+        }
+
+        th, td {
+            padding: 12px 15px;
+            border: 1px solid #e0e0e0;
+            text-align: left;
+            white-space: pre-wrap;
+        }
+
+        th { background-color: #f0f8ff; font-weight: bold; color: #003366; }
+        tr:nth-child(even) { background-color: #fafafa; }
+        .single-cell { background-color: #fdfdfd; font-style: italic; color: #555; border: none; }
+
+        /* Progress Bar Footer */
+        @keyframes scrollGradient {
+            0% { background-position: 100% 0; }
+            100% { background-position: -100% 0; }
+        }
+
+        footer {
+            width: 100%;
+            padding: 12px 10px;
+            text-align: center;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(90deg, #1fa2ff, #12d8fa, #a6ffcb, #12d8fa, #1fa2ff);
+            background-size: 200% 100%;
+            animation: scrollGradient 6s linear infinite;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            h1 { font-size: 2.5rem; }
+            .btn { width: 100%; }
+            .button-group { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-content">
+        <h1>📊 COstat to Excel Converter</h1>
+        <p>Offline Table Extractor: Upload your file (even messy Excel files) or paste the text. Tables are strictly parsed to prevent column merging.</p>
+
+        <!-- Message Box -->
+        <div class="message-box" id="msgBox"></div>
+
+        <div class="input-container">
+            <!-- File Drop Zone -->
+            <div class="file-drop-zone" id="drop-zone">
+                <input type="file" id="fileInput">
+                <div class="file-drop-label" id="upload-label">
+                    📂 Tap to select or drag & drop COstat file (.txt, .xlsx, or no extension)
+                </div>
+            </div>
+
+            <!-- Text Area for direct paste -->
+            <textarea id="costatText" placeholder="Or paste your COstat raw text or merged Excel data here..."></textarea>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="button-group">
+            <button class="btn btn-preview" id="previewBtn">
+                <span class="icon">👁️</span> Preview Data
+            </button>
+            <button class="btn btn-execute" id="exportBtn">
+                <span class="icon">🚀</span> Export to Excel
+            </button>
+            <button class="btn btn-cancel" id="resetBtn">
+                <span class="icon">🗑️</span> Clear
+            </button>
+        </div>
+
+        <!-- Visual Preview Table -->
+        <div class="preview-container" id="previewContainer">
+            <table id="previewTable">
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Animated Footer -->
+    <footer>
+        All rights are reserved to Dr. Mazen Badawy – Doctor of English Teaching & Testing
+    </footer>
+
+    <script>
+        // DOM Elements
+        const fileInput = document.getElementById('fileInput');
+        const dropZone = document.getElementById('drop-zone');
+        const uploadLabel = document.getElementById('upload-label');
+        const costatText = document.getElementById('costatText');
+        const msgBox = document.getElementById('msgBox');
+        const previewBtn = document.getElementById('previewBtn');
+        const exportBtn = document.getElementById('exportBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const previewContainer = document.getElementById('previewContainer');
+        const previewTableBody = document.querySelector('#previewTable tbody');
+
+        let parsedDataCache = null;
+
+        // UI Helpers
+        function showMessage(msg, type) {
+            msgBox.textContent = msg;
+            msgBox.className = `message-box ${type}`;
+            msgBox.style.display = 'block';
+        }
+
+        function hideMessage() {
+            msgBox.style.display = 'none';
+        }
+
+        // --- File Reading Logic ---
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) handleFile(e.target.files[0]);
+        });
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            if (e.dataTransfer.files.length > 0) {
+                handleFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            uploadLabel.textContent = `📂 Loaded File: ${file.name}`;
+            const fileName = file.name.toLowerCase();
+            const isExcel = fileName.endsWith('.xlsx') || fileName.endsWith('.xls');
+
+            if (isExcel) {
+                // Read as Excel file to extract merged column data
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, {type: 'array'});
+                        const firstSheetName = workbook.SheetNames[0];
+                        const worksheet = workbook.Sheets[firstSheetName];
+                        
+                        // Extract rows. defval:"" ensures empty cells are handled.
+                        const rows = XLSX.utils.sheet_to_json(worksheet, {header: 1, defval: ""});
+                        
+                        // Convert back to structured text
+                        const textOutput = rows.map(row => row.join(' ')).join('\n');
+                        
+                        costatText.value = textOutput;
+                        hideMessage();
+                        parsedDataCache = null;
+                        previewContainer.style.display = 'none';
+                        showMessage("✅ Excel file loaded. The merged data has been extracted as text for re-formatting.", "success");
+                    } catch (err) {
+                        showMessage(`⚠️ Failed to read Excel file: ${err.message}`, "error");
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            } else {
+                // Read as standard text file (or file without extension)
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    costatText.value = event.target.result;
+                    hideMessage();
+                    parsedDataCache = null;
+                    previewContainer.style.display = 'none';
+                };
+                reader.readAsText(file);
+            }
+        }
+
+        // --- Reset Logic ---
+        resetBtn.addEventListener('click', () => {
+            fileInput.value = '';
+            costatText.value = '';
+            uploadLabel.textContent = "📂 Tap to select or drag & drop COstat file (.txt, .xlsx, or no extension)";
+            previewContainer.style.display = 'none';
+            parsedDataCache = null;
+            hideMessage();
+        });
+
+        // --- Core Parsing Engine (Deterministic Offline) ---
+        function extractDashedBounds(dashLine) {
+            let bounds = [];
+            let inDash = false;
+            let start = 0;
+            
+            for (let i = 0; i < dashLine.length; i++) {
+                if (dashLine[i] !== ' ' && dashLine[i] !== '\t') {
+                    inDash = true;
+                } else if ((dashLine[i] === ' ' || dashLine[i] === '\t') && inDash) {
+                    bounds.push({ start: start, end: i });
+                    start = i;
+                    inDash = false;
+                }
+            }
+            bounds.push({ start: start, end: dashLine.length + 500 });
+            return bounds;
+        }
+
+        function sliceLineByBounds(line, bounds) {
+            let row = [];
+            for (let b of bounds) {
+                if (line.length <= b.start) {
+                    row.push('');
+                } else {
+                    row.push(line.substring(b.start, b.end).trim());
+                }
+            }
+            if (row.every(cell => cell === '')) return [];
+            return row;
+        }
+
+        function parseCOstatData(text) {
+            const lines = text.split(/\r?\n/);
+            const rows = [];
+            let i = 0;
+
+            const isBorderLine = (str) => /^[-\s]{5,}$/.test(str) && (str.match(/-/g) || []).length >= 5;
+
+            while (i < lines.length) {
+                let currentLine = lines[i];
+
+                if (i + 1 < lines.length && isBorderLine(lines[i + 1])) {
+                    let borderLine = lines[i + 1];
+                    let columnBounds = extractDashedBounds(borderLine);
+
+                    let headerRow = sliceLineByBounds(currentLine, columnBounds);
+                    if (headerRow.length > 0) rows.push(headerRow);
+
+                    i += 2;
+
+                    while (i < lines.length) {
+                        let dataLine = lines[i];
+                        
+                        if (dataLine.trim() === '') {
+                            rows.push([]); 
+                            i++;
+                            break;
+                        }
+
+                        if (isBorderLine(dataLine)) {
+                            i++;
+                            continue;
+                        }
+
+                        let dataRow = sliceLineByBounds(dataLine, columnBounds);
+                        if (dataRow.length > 0) rows.push(dataRow);
+                        
+                        i++;
+                    }
+                } else {
+                    if (currentLine.trim() !== '') {
+                        rows.push([currentLine.trimEnd()]);
+                    } else {
+                        rows.push([]);
+                    }
+                    i++;
+                }
+            }
+            return rows;
+        }
+
+        function getProcessedData() {
+            if (!costatText.value.trim()) throw new Error("Input area is empty. Please paste or upload data.");
+            if (!parsedDataCache) {
+                // PRE-PROCESSING: Clean up Excel Copy/Paste Artifacts
+                // When text is copied from Excel, space-padded lines are often wrapped in quotes.
+                let cleanedText = costatText.value.split(/\r?\n/).map(line => {
+                    let l = line.trimEnd();
+                    // Strip enclosing quotes from Excel paste
+                    if (l.startsWith('"') && l.endsWith('"') && l.length >= 2) {
+                        l = l.substring(1, l.length - 1).replace(/""/g, '"');
+                    }
+                    return l;
+                }).join('\n');
+
+                parsedDataCache = parseCOstatData(cleanedText);
+            }
+            return parsedDataCache;
+        }
+
+        // --- Preview Logic ---
+        previewBtn.addEventListener('click', () => {
+            try {
+                const data = getProcessedData();
+                previewTableBody.innerHTML = ''; 
+
+                data.forEach(row => {
+                    const tr = document.createElement('tr');
+                    
+                    if (row.length === 0) {
+                        const td = document.createElement('td');
+                        td.innerHTML = '&nbsp;';
+                        td.colSpan = 20;
+                        td.className = 'single-cell';
+                        tr.appendChild(td);
+                    } else if (row.length === 1) {
+                        const td = document.createElement('td');
+                        td.textContent = row[0];
+                        td.colSpan = 20; 
+                        td.className = 'single-cell';
+                        tr.appendChild(td);
+                    } else {
+                        row.forEach(cell => {
+                            const td = document.createElement('td');
+                            td.textContent = cell;
+                            tr.appendChild(td);
+                        });
+                    }
+                    previewTableBody.appendChild(tr);
+                });
+
+                previewContainer.style.display = 'block';
+                hideMessage();
+            } catch (err) {
+                showMessage(`⚠️ ${err.message}`, 'error');
+            }
+        });
+
+        // --- Export to Excel Logic ---
+        exportBtn.addEventListener('click', () => {
+            try {
+                const data = getProcessedData();
+                
+                const ws = XLSX.utils.aoa_to_sheet(data);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "Re-Organized Data");
+                
+                let outName = "COstat_Extracted_Data.xlsx";
+                if (fileInput.files.length > 0) {
+                    outName = fileInput.files[0].name.replace(/\.[^/.]+$/, "") + "_Formatted.xlsx";
+                }
+
+                XLSX.writeFile(wb, outName);
+                showMessage(`✅ Successfully exported to Excel without merged columns!`, 'success');
+            } catch (err) {
+                showMessage(`⚠️ Export Failed: ${err.message}`, 'error');
+            }
+        });
+
+        // Reset cache if text is manually edited
+        costatText.addEventListener('input', () => {
+            parsedDataCache = null;
+        });
+
+    </script>
+</body>
+</html>
